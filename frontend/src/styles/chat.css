@@ -1,0 +1,161 @@
+
+.chat-container {
+    height: 75vh;
+    min-height: 400px;
+    background: white;
+    border: 1px solid #e9eaf0;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+}
+
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.message {
+    max-width: 75%;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+.message > span {
+    font-size: 11px;
+    font-weight: bold;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.message p {
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.message.ai {
+    background: #f1f1f8;
+    align-self: flex-start;
+}
+
+.message.user {
+    background: #5146e5;
+    color: white;
+    align-self: flex-end;
+}
+
+.chat-input-area {
+    display: flex;
+    gap: 10px;
+    border-top: 1px solid #eee;
+    padding-top: 18px;
+    margin-top: 18px;
+}
+
+.chat-input-area input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    outline: none;
+}
+
+.chat-input-area input:focus {
+    border-color: #5146e5;
+}
+
+.chat-input-area button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 600px) {
+    .chat-container {
+        padding: 12px;
+    }
+
+    .message {
+        max-width: 90%;
+    }
+}
+
+/* Source references */
+
+.message-sources {
+    margin-top: 15px;
+    padding-top: 12px;
+    border-top: 1px solid #dedee8;
+}
+
+.message-sources strong {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 8px;
+    color: #5146e5;
+}
+
+.source-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    background: #ffffff;
+    border: 1px solid #e5e5ee;
+    border-radius: 6px;
+    padding: 10px;
+    margin-top: 6px;
+    font-size: 12px;
+    min-width: 0;
+}
+
+.source-item span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.5;
+}
+
+.source-item small {
+    color: #777;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.chat-answer {
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.chat-answer p {
+    margin-bottom: 12px;
+}
+
+.chat-answer ul,
+.chat-answer ol {
+    padding-left: 22px;
+    margin-bottom: 12px;
+}
+
+.chat-answer li {
+    margin-bottom: 5px;
+}
+
+.chat-answer .katex {
+    font-size: 1em;
+}
+
+.chat-answer .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 0;
+}
+
+.chat-answer pre {
+    max-width: 100%;
+    overflow-x: auto;
+}

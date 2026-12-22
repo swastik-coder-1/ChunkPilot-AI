@@ -1,0 +1,164 @@
+.page-container {
+    padding: 30px;
+    width: 100%;
+}
+
+.page-container h1 {
+    font-size: 30px;
+    color: #20243a;
+    margin-bottom: 6px;
+}
+
+.page-container > p {
+    color: #777;
+    margin-bottom: 25px;
+}
+
+.history-card {
+    background: #ffffff;
+    border: 1px solid #e5e5ee;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.03);
+}
+
+.history-card h3 {
+    font-size: 17px;
+    color: #292d45;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.history-answer {
+    color: #444;
+    font-size: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.history-answer p {
+    margin-bottom: 12px;
+}
+
+.history-answer ul,
+.history-answer ol {
+    padding-left: 25px;
+    margin-bottom: 12px;
+}
+
+.history-answer li {
+    margin-bottom: 5px;
+}
+
+.history-answer h1,
+.history-answer h2,
+.history-answer h3 {
+    margin: 16px 0 10px;
+    color: #292d45;
+}
+
+.history-answer pre {
+    background: #f4f4f8;
+    padding: 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+}
+
+.history-answer code {
+    background: #f1f0ff;
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+
+.history-card small {
+    display: block;
+    color: #777;
+    font-size: 12px;
+    border-top: 1px solid #eee;
+    padding-top: 12px;
+    margin-top: 15px;
+}
+.history-search {
+    margin: 20px 0 25px;
+    max-width: 550px;
+}
+
+.history-search input {
+    width: 100%;
+    padding: 13px 16px;
+    border: 1px solid #dedee8;
+    border-radius: 9px;
+    font-size: 14px;
+    outline: none;
+    background: #ffffff;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.history-search input:focus {
+    border-color: #6254e8;
+    box-shadow: 0 0 0 3px rgba(98, 84, 232, 0.10);
+}
+
+.history-search input::placeholder {
+    color: #999;
+}
+
+/* Tablet screens */
+@media (max-width: 768px) {
+    .page-container {
+        padding: 22px 16px;
+    }
+
+    .page-container h1 {
+        font-size: 25px;
+    }
+
+    .history-card {
+        padding: 18px;
+    }
+
+    .history-search {
+        max-width: 100%;
+    }
+}
+
+/* Mobile screens */
+@media (max-width: 480px) {
+    .page-container {
+        padding: 16px 12px;
+    }
+
+    .page-container h1 {
+        font-size: 22px;
+    }
+
+    .history-card {
+        padding: 15px;
+        border-radius: 9px;
+    }
+
+    .history-card h3 {
+        font-size: 15px;
+    }
+
+    .history-answer {
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .history-answer pre {
+        padding: 10px;
+        font-size: 12px;
+    }
+
+    .history-card small {
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .history-search input {
+        padding: 11px 12px;
+        font-size: 13px;
+    }
+}
