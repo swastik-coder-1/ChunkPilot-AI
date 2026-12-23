@@ -15,7 +15,7 @@ function Sidebar() {
 
             <div className="brand">
                 <BrainCircuit size={28} />
-                <h2>KnowBase AI</h2>
+                <h2>ChunkPilot AI</h2>
             </div>
 
             <p className="menu-heading">WORKSPACE</p>

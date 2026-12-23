@@ -1,6 +1,6 @@
-# KnowBase AI — Enterprise Knowledge Assistant
+# ChunkPilot AI — Enterprise Knowledge Assistant
 
-KnowBase AI is an AI-powered enterprise knowledge assistant that allows users to upload PDF documents and ask questions about their contents using Retrieval-Augmented Generation (RAG).
+ChunkPilot AI is an AI-powered enterprise knowledge assistant that allows users to upload PDF documents and ask questions about their contents using Retrieval-Augmented Generation (RAG).
 
 It retrieves relevant information from uploaded documents and uses Google Gemini to generate context-aware answers with source references.
 
@@ -202,4 +202,4 @@ http://localhost:5173
 
 ---
 
-**KnowBase AI — Making enterprise knowledge easier to access.**
+**ChunkPilot AI — Making enterprise knowledge easier to access.**

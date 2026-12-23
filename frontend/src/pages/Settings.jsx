@@ -8,13 +8,13 @@ function Settings() {
             <div className="page-header">
                 <div>
                     <h1>Settings</h1>
-                    <p>Manage your KnowBase AI application.</p>
+                    <p>Manage your ChunkPilot AI application.</p>
                 </div>
             </div>
 
             <div className="recent-section">
                 <h2>General Settings</h2>
-                <p>Application Name: KnowBase AI</p>
+                <p>Application Name: ChunkPilot AI</p>
                 <p>Application Type: Enterprise Knowledge Assistant</p>
             </div>
 
