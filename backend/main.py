@@ -1,4 +1,5 @@
 import shutil
+from typing import Literal
 from pydantic import BaseModel
 from gemini_service import generate_answer
 
@@ -6,6 +7,9 @@ from vector_store import (
     model,
     add_chunks,
     search_chunks,
+    search_hybrid_chunks,
+    search_adaptive_chunks,
+    search_reranked_chunks,
     delete_document_chunks
 )
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -41,7 +45,15 @@ else:
         "Image-based PDF text extraction will be unavailable."
     )
 class QuestionRequest(BaseModel):
+
     question: str
+
+    mode: Literal[
+        "semantic",
+        "hybrid",
+        "adaptive",
+        "reranked"
+    ] = "adaptive"
 app = FastAPI(
     title="Enterprise AI Knowledge Assistant",
     description="AI-powered enterprise document assistant",
@@ -417,24 +429,59 @@ async def upload_document(
         "stored_chunks": stored_chunks
     }
 
+def retrieve_chunks(question, mode, top_k=6):
+
+    if mode == "hybrid":
+
+        return search_hybrid_chunks(
+            question,
+            top_k=top_k
+        )
+
+    elif mode == "adaptive":
+
+        return search_adaptive_chunks(
+            question,
+            top_k=top_k
+        )
+
+    elif mode == "reranked":
+
+        return search_reranked_chunks(
+            question,
+            top_k=top_k
+        )
+
+    return search_chunks(
+        question,
+        top_k=top_k
+    )
+
 @app.get("/search")
-def search_documents(q: str):
+def search_documents(
+    q: str,
+    mode: Literal[
+        "semantic",
+        "hybrid",
+        "adaptive",
+        "reranked"
+    ] = "semantic"
+):
 
     if not q.strip():
+
         raise HTTPException(
             status_code=400,
             detail="Search query cannot be empty"
         )
 
-    results = search_chunks(q, top_k=6)
+    results = retrieve_chunks(q, mode, top_k=6)
 
     return {
         "query": q,
+        "mode": mode,
         "results": results
     }
-
-
-
 @app.post("/ask")
 def ask_question(
     request: QuestionRequest,
@@ -449,7 +496,11 @@ def ask_question(
         )
 
     # Retrieve relevant document chunks
-    results = search_chunks(question, top_k=6)
+    results = retrieve_chunks(
+    question,
+    request.mode,
+    top_k=6
+    )
 
     # Handle questions with no relevant results
     if not results:
@@ -476,6 +527,7 @@ def ask_question(
         return {
             "question": question,
             "answer": answer,
+            "mode": request.mode,
             "sources": []
         }
 
@@ -533,6 +585,7 @@ def ask_question(
     return {
         "question": question,
         "answer": answer,
+        "mode": request.mode,
         "sources": [
             {
                 "document_id": item["metadata"]["document_id"],

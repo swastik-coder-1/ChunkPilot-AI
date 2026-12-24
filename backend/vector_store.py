@@ -1,3 +1,5 @@
+from reranker import rerank_chunks
+from lexical_search import bm25_rank, contains_identifier
 import hashlib
 import chromadb
 from sentence_transformers import SentenceTransformer
@@ -105,6 +107,106 @@ def search_chunks(query, top_k=3, max_distance=0.80):
         })
 
     return matches
+
+def search_hybrid_chunks(query, top_k=6, candidate_k=20):
+
+    # 1. Semantic search
+    dense_results = search_chunks(
+        query,
+        top_k=candidate_k
+    )
+
+    # 2. Load chunks for keyword search
+    stored = collection.get(
+        include=["documents", "metadatas"]
+    )
+
+    documents = dict(
+        zip(stored["ids"], stored["documents"])
+    )
+
+    metadata = dict(
+        zip(stored["ids"], stored["metadatas"])
+    )
+
+    # 3. BM25 keyword search
+    keyword_results = bm25_rank(
+        query,
+        documents,
+        top_k=candidate_k
+    )
+
+    # 4. Reciprocal Rank Fusion
+    k = 60
+    combined = {}
+
+    for rank, result in enumerate(dense_results, start=1):
+
+        meta = result["metadata"]
+
+        chunk_id = (
+            f"{meta['document_id']}_{meta['chunk_index']}"
+        )
+
+        combined[chunk_id] = {
+            **result,
+            "hybrid_score": 1 / (k + rank)
+        }
+
+    for rank, (chunk_id, score) in enumerate(
+        keyword_results, start=1
+    ):
+
+        if chunk_id not in combined:
+
+            combined[chunk_id] = {
+                "text": documents[chunk_id],
+                "metadata": metadata[chunk_id],
+                "distance": None,
+                "hybrid_score": 0.0
+            }
+
+        combined[chunk_id]["hybrid_score"] += (
+            1 / (k + rank)
+        )
+
+        combined[chunk_id]["bm25_score"] = score
+
+    # 5. Return the highest-ranked combined results
+    ranked_results = sorted(
+        combined.values(),
+        key=lambda item: item["hybrid_score"],
+        reverse=True
+    )
+
+    return ranked_results[:top_k]
+
+def search_adaptive_chunks(query, top_k=6):
+
+    if contains_identifier(query):
+
+        return search_hybrid_chunks(
+            query,
+            top_k=top_k
+        )
+
+    return search_chunks(
+        query,
+        top_k=top_k
+    )
+
+def search_reranked_chunks(query, top_k=6):
+
+    results = search_adaptive_chunks(
+        query,
+        top_k=top_k
+    )
+
+    return rerank_chunks(
+        query,
+        results,
+        top_k=top_k
+    )
 
 def delete_document_chunks(document_id):
     results = collection.get(

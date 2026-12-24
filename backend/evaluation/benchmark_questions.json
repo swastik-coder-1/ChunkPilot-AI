@@ -1,0 +1,212 @@
+[
+    {
+        "question": "What is the hotel limit under TR-104?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 1,
+        "expected_text": "INR 4800 per night",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much can Orion employees claim for overnight accommodation?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 1,
+        "expected_text": "INR 4800 per night",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the hotel limit under TR-105?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 2,
+        "expected_text": "INR 3600 per night",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much can Lyra employees claim for lodging?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 2,
+        "expected_text": "INR 3600 per night",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the allowance under TR-201?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 3,
+        "expected_text": "INR 900 per day",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much can employees spend on food during domestic trips?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 3,
+        "expected_text": "INR 900 per day",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the allowance under TR-202?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 4,
+        "expected_text": "INR 2400 per day",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "What is the daily food budget for overseas business trips?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 4,
+        "expected_text": "INR 2400 per day",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the deadline under TR-305?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 5,
+        "expected_text": "14 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How long do employees have to file travel expenses?",
+        "filename": "CP_Travel_Policies.pdf",
+        "page_number": 5,
+        "expected_text": "14 days",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the response time under IT-101?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 1,
+        "expected_text": "15 minutes",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How quickly must the IT team acknowledge a critical incident?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 1,
+        "expected_text": "15 minutes",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the response time under IT-102?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 2,
+        "expected_text": "4 hours",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How quickly must ordinary technical incidents be acknowledged?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 2,
+        "expected_text": "4 hours",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the replacement cycle under IT-205?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 3,
+        "expected_text": "36 months",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How often does the company provide replacement laptops?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 3,
+        "expected_text": "36 months",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the retention period under IT-310?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 4,
+        "expected_text": "90 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How long are backup copies of databases kept?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 4,
+        "expected_text": "90 days",
+        "query_type": "semantic"
+    },
+    {
+        "question": "Where should equipment be returned under IT-412?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 5,
+        "expected_text": "Locker C-24",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "Where do employees return broken laptops?",
+        "filename": "CP_IT_Operations.pdf",
+        "page_number": 5,
+        "expected_text": "Locker C-24",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the entitlement under HR-110?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 1,
+        "expected_text": "12 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much medical leave can employees take annually?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 1,
+        "expected_text": "12 days",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the entitlement under HR-111?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 2,
+        "expected_text": "8 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much casual time off is available annually?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 2,
+        "expected_text": "8 days",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the budget under HR-210?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 3,
+        "expected_text": "INR 15000",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How much money is provided for employee professional development?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 3,
+        "expected_text": "INR 15000",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the probation period under HR-305?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 4,
+        "expected_text": "45 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How long are interns on probation?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 4,
+        "expected_text": "45 days",
+        "query_type": "semantic"
+    },
+    {
+        "question": "What is the probation period under HR-306?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 5,
+        "expected_text": "90 days",
+        "query_type": "exact_keyword"
+    },
+    {
+        "question": "How long are permanent new employees on probation?",
+        "filename": "CP_People_Policies.pdf",
+        "page_number": 5,
+        "expected_text": "90 days",
+        "query_type": "semantic"
+    }
+]

@@ -1,0 +1,212 @@
+{
+    "total_questions": 30,
+    "hit_at_1": 0.8333333333333334,
+    "hit_at_3": 1.0,
+    "hit_at_6": 1.0,
+    "mrr_at_6": 0.9111111111111111,
+    "average_latency_seconds": 0.015060343333364775,
+    "median_latency_seconds": 0.013828999999532243,
+    "mode": "semantic",
+    "by_query_type": {
+        "exact_keyword": {
+            "total_questions": 15,
+            "hit_at_1": 0.8,
+            "hit_at_3": 1.0,
+            "hit_at_6": 1.0,
+            "mrr_at_6": 0.8888888888888888,
+            "average_latency_seconds": 0.015131486666117173,
+            "median_latency_seconds": 0.013723899995966349
+        },
+        "semantic": {
+            "total_questions": 15,
+            "hit_at_1": 0.8666666666666667,
+            "hit_at_3": 1.0,
+            "hit_at_6": 1.0,
+            "mrr_at_6": 0.9333333333333333,
+            "average_latency_seconds": 0.014989200000612376,
+            "median_latency_seconds": 0.013904999999795109
+        }
+    },
+    "cases": [
+        {
+            "question": "What is the hotel limit under TR-104?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013557600002968684
+        },
+        {
+            "question": "How much can Orion employees claim for overnight accommodation?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.0134470000048168
+        },
+        {
+            "question": "What is the hotel limit under TR-105?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013327599997865036
+        },
+        {
+            "question": "How much can Lyra employees claim for lodging?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.014469400004600175
+        },
+        {
+            "question": "What is the allowance under TR-201?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.014089600001170766
+        },
+        {
+            "question": "How much can employees spend on food during domestic trips?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.015370699999039061
+        },
+        {
+            "question": "What is the allowance under TR-202?",
+            "query_type": "exact_keyword",
+            "rank": 2,
+            "latency_seconds": 0.014796000003116205
+        },
+        {
+            "question": "What is the daily food budget for overseas business trips?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.015322100000048522
+        },
+        {
+            "question": "What is the deadline under TR-305?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.015108799998415634
+        },
+        {
+            "question": "How long do employees have to file travel expenses?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.01357329999882495
+        },
+        {
+            "question": "What is the response time under IT-101?",
+            "query_type": "exact_keyword",
+            "rank": 2,
+            "latency_seconds": 0.013723899995966349
+        },
+        {
+            "question": "How quickly must the IT team acknowledge a critical incident?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.028427900004317053
+        },
+        {
+            "question": "What is the response time under IT-102?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013637199997901917
+        },
+        {
+            "question": "How quickly must ordinary technical incidents be acknowledged?",
+            "query_type": "semantic",
+            "rank": 2,
+            "latency_seconds": 0.014576699999452103
+        },
+        {
+            "question": "What is the replacement cycle under IT-205?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.031633899998269044
+        },
+        {
+            "question": "How often does the company provide replacement laptops?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.013904999999795109
+        },
+        {
+            "question": "What is the retention period under IT-310?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013361799996346235
+        },
+        {
+            "question": "How long are backup copies of databases kept?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.0139844000004814
+        },
+        {
+            "question": "Where should equipment be returned under IT-412?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.014580600000044797
+        },
+        {
+            "question": "Where do employees return broken laptops?",
+            "query_type": "semantic",
+            "rank": 2,
+            "latency_seconds": 0.0136724999974831
+        },
+        {
+            "question": "What is the entitlement under HR-110?",
+            "query_type": "exact_keyword",
+            "rank": 3,
+            "latency_seconds": 0.014566100006049965
+        },
+        {
+            "question": "How much medical leave can employees take annually?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.014288099999248516
+        },
+        {
+            "question": "What is the entitlement under HR-111?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013648699998157099
+        },
+        {
+            "question": "How much casual time off is available annually?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.01311120000173105
+        },
+        {
+            "question": "What is the budget under HR-210?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.013615299998491537
+        },
+        {
+            "question": "How much money is provided for employee professional development?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.013752999999269377
+        },
+        {
+            "question": "What is the probation period under HR-305?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.014139299993985333
+        },
+        {
+            "question": "How long are interns on probation?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.013633399998070672
+        },
+        {
+            "question": "What is the probation period under HR-306?",
+            "query_type": "exact_keyword",
+            "rank": 1,
+            "latency_seconds": 0.01318590000300901
+        },
+        {
+            "question": "How long are permanent new employees on probation?",
+            "query_type": "semantic",
+            "rank": 1,
+            "latency_seconds": 0.013303300002007745
+        }
+    ]
+}

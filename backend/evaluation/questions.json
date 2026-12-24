@@ -1,0 +1,38 @@
+[
+    {
+        "question": "What is the annual leave allowance?",
+        "filename": "page_test.pdf",
+        "page_number": 1,
+        "expected_text": "24 days"
+    },
+    {
+        "question": "How many days of annual leave do employees receive?",
+        "filename": "page_test.pdf",
+        "page_number": 1,
+        "expected_text": "24 days"
+    },
+    {
+        "question": "What is the employee vacation entitlement?",
+        "filename": "page_test.pdf",
+        "page_number": 1,
+        "expected_text": "24 days"
+    },
+    {
+        "question": "What is the hotel reimbursement limit for Project Kestrel?",
+        "filename": "page_test.pdf",
+        "page_number": 3,
+        "expected_text": "INR 3200 per night"
+    },
+    {
+        "question": "How much can Kestrel employees claim for accommodation?",
+        "filename": "page_test.pdf",
+        "page_number": 3,
+        "expected_text": "INR 3200 per night"
+    },
+    {
+        "question": "What is the nightly hotel expense cap for Kestrel?",
+        "filename": "page_test.pdf",
+        "page_number": 3,
+        "expected_text": "INR 3200 per night"
+    }
+]
