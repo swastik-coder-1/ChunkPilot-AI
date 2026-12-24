@@ -105,12 +105,16 @@ setMessages(previous => [
 
 {message.sources && message.sources.length > 0 && (
     <div className="message-sources">
-        <strong>Sources:</strong>
+        <strong>Retrieved Sources:</strong>
 
         {message.sources.map((source, sourceIndex) => (
             <div key={sourceIndex} className="source-item">
                 <span>📄 {source.filename}</span>
-                <small>Chunk {source.chunk_index}</small>
+                <small>
+                    {source.page_number != null
+                    ? `Page ${source.page_number} · Chunk ${source.chunk_index}`
+                    : `Chunk ${source.chunk_index} · Page unavailable`}
+                </small>
             </div>
         ))}
     </div>

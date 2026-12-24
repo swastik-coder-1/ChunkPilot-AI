@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from gemini_service import generate_answer
 
 from vector_store import (
+    model,
     add_chunks,
     search_chunks,
     delete_document_chunks
@@ -85,7 +86,7 @@ def health():
 # Extract text from a PDF
 
 
-def extract_pdf_text(pdf_content):
+def extract_pdf_pages(pdf_content):
 
     try:
         pdf = pymupdf.open(
@@ -169,13 +170,11 @@ def extract_pdf_text(pdf_content):
                         ocr_error
                     )
 
-            extracted_pages.append(
-                f"\n--- Page {page_number} ---\n{page_text}"
-            )
+            extracted_pages.append(page_text)
 
         pdf.close()
 
-        return "\n".join(extracted_pages), len(extracted_pages)
+        return extracted_pages
 
     except Exception as error:
         print("PDF extraction error:", error)
@@ -185,36 +184,104 @@ def extract_pdf_text(pdf_content):
             detail="Could not read this PDF file"
         )
 
+def extract_pdf_text(pdf_content):
 
-def create_chunks(text, chunk_size=500, overlap=75):
+    pages = extract_pdf_pages(pdf_content)
 
-    words = text.split()
+    extracted_text = "\n".join(
+        f"\n--- Page {page_number} ---\n{page_text}"
+        for page_number, page_text in enumerate(pages, start=1)
+        if page_text.strip()
+    )
+
+    return extracted_text, len(pages)
+
+def create_chunks(text, chunk_size=220, overlap=32):
+
+    tokenizer = model.tokenizer
+
+    # Validate chunk settings
+    if not 0 <= overlap < chunk_size:
+        raise ValueError("Invalid chunk size or overlap")
+
+    # Convert text into tokens while preserving positions
+    encoded = tokenizer(
+        text,
+        add_special_tokens=False,
+        return_offsets_mapping=True,
+        truncation=False,
+        verbose=False
+    )
+
+    offsets = encoded["offset_mapping"]
 
     chunks = []
     start = 0
 
-    while start < len(words):
+    while start < len(offsets):
 
-        end = min(start + chunk_size, len(words))
+        end = min(start + chunk_size, len(offsets))
 
-        chunk_text = " ".join(words[start:end])
+        # Find original character positions
+        start_char = offsets[start][0]
+        end_char = offsets[end - 1][1]
 
-        chunk = {
-            "chunk_index": len(chunks) + 1,
-            "text": chunk_text,
-            "word_count": end - start
-        }
+        # Preserve original text
+        chunk_text = text[start_char:end_char].strip()
 
-        chunks.append(chunk)
+        if chunk_text:
+            chunk = {
+                "chunk_index": len(chunks) + 1,
+                "text": chunk_text,
+                "word_count": len(chunk_text.split()),
+                "token_count": end - start
+            }
 
-        if end == len(words):
+            chunks.append(chunk)
+
+        if end == len(offsets):
             break
 
         start = end - overlap
 
     return chunks
 
+def create_page_chunks(pages):
 
+    all_chunks = []
+
+    for page_number, page_text in enumerate(pages, start=1):
+
+        # Skip empty pages
+        if not page_text.strip():
+            continue
+
+        page_chunks = create_chunks(page_text)
+
+        for chunk in page_chunks:
+
+            chunk["page_number"] = page_number
+
+            # Maintain unique chunk numbers across the PDF
+            chunk["chunk_index"] = len(all_chunks) + 1
+
+            all_chunks.append(chunk)
+
+    return all_chunks
+
+def prepare_document(pdf_content):
+
+    pages = extract_pdf_pages(pdf_content)
+
+    extracted_text = "\n".join(
+        f"\n--- Page {page_number} ---\n{page_text}"
+        for page_number, page_text in enumerate(pages, start=1)
+        if page_text.strip()
+    )
+
+    document_chunks = create_page_chunks(pages)
+
+    return extracted_text, len(pages), document_chunks
 
 @app.post("/documents/upload")
 async def upload_document(
@@ -258,9 +325,9 @@ async def upload_document(
         )
 
     # Extract PDF text
-    extracted_text, page_count = extract_pdf_text(content)
+    extracted_text, page_count, document_chunks = prepare_document(content)
 
-    if not extracted_text.strip():
+    if not document_chunks:
         raise HTTPException(
             status_code=422,
             detail="No extractable text found in this PDF"
@@ -283,8 +350,7 @@ async def upload_document(
             encoding="utf-8"
         )
 
-        # Create chunks
-        document_chunks = create_chunks(extracted_text)
+        
 
         # Save chunks as JSON
         with chunk_path.open("w", encoding="utf-8") as f:
@@ -417,7 +483,8 @@ def ask_question(
     context = "\n\n".join([
         f"""
         Source: {item['metadata']['filename']}
-        Page/Chunk: {item['metadata']['chunk_index']}
+        PDF Page: {item['metadata'].get('page_number', 'Unknown')}
+        Chunk: {item['metadata']['chunk_index']}
 
         Content:
         {item['text']}
@@ -468,7 +535,9 @@ def ask_question(
         "answer": answer,
         "sources": [
             {
+                "document_id": item["metadata"]["document_id"],
                 "filename": item["metadata"]["filename"],
+                "page_number": item["metadata"].get("page_number"),
                 "chunk_index": item["metadata"]["chunk_index"]
             }
             for item in results

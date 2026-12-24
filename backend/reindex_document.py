@@ -1,13 +1,24 @@
-
+import argparse
 import json
 from pathlib import Path
 
 from database import SessionLocal
 from models import Document
-from main import extract_pdf_text, create_chunks, TEXT_DIR, CHUNK_DIR
+from main import prepare_document, TEXT_DIR, CHUNK_DIR
 from vector_store import add_chunks, delete_document_chunks
 
-document_id = "89db7f7b-f4ce-46ce-9837-f7323ba9445a"
+parser = argparse.ArgumentParser(
+    description="Reindex a document using the updated RAG pipeline"
+)
+
+parser.add_argument(
+    "document_id",
+    help="ID of the document to reindex"
+)
+
+args = parser.parse_args()
+
+document_id = args.document_id
 
 db = SessionLocal()
 
@@ -36,11 +47,9 @@ try:
     file_hash = document.file_hash
 
     # Extract text with OCR
-    extracted_text, page_count = extract_pdf_text(
-        pdf_path.read_bytes()
+    extracted_text, page_count, new_chunks = prepare_document(
+    pdf_path.read_bytes()
     )
-
-    new_chunks = create_chunks(extracted_text)
 
     if not new_chunks:
         raise ValueError("No chunks generated")

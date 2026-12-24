@@ -48,14 +48,19 @@ def add_chunks(chunks, document_id, filename,file_hash):
     ]
 
     metadatas = [
-        {
-            "document_id": document_id,
-            "filename": filename,
-            "chunk_index": chunk["chunk_index"],
-            "file_hash": file_hash
-        }
-        for chunk in chunks
-    ]
+    {
+        "document_id": document_id,
+        "filename": filename,
+        "chunk_index": chunk["chunk_index"],
+        "file_hash": file_hash,
+        **(
+            {"page_number": chunk["page_number"]}
+            if "page_number" in chunk
+            else {}
+        )
+    }
+    for chunk in chunks
+]
 
     # Store everything in ChromaDB
     collection.add(
