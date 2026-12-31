@@ -4,9 +4,9 @@ import time
 
 from pathlib import Path
 from statistics import mean, median
-from urllib.request import urlopen
+from api_client import login_for_evaluation, authenticated_json
 from urllib.parse import urlencode
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 
 BASE_URL = "http://127.0.0.1:8000"
@@ -29,7 +29,7 @@ def is_relevant(result, expected):
     )
 
 
-def fetch_results(question, mode):
+def fetch_results(question, mode, token):
 
     query = urlencode({
         "q": question,
@@ -38,11 +38,10 @@ def fetch_results(question, mode):
 
     start = time.perf_counter()
 
-    with urlopen(
-        f"{BASE_URL}/search?{query}",
-        timeout=60
-    ) as response:
-        data = json.load(response)
+    data = authenticated_json(
+        f"/search?{query}",
+        token
+    )
 
     latency = time.perf_counter() - start
 
@@ -50,7 +49,6 @@ def fetch_results(question, mode):
         raise ValueError("Unexpected retrieval mode")
 
     return data["results"][:6], latency
-
 
 def calculate_metrics(cases):
 
@@ -104,10 +102,11 @@ def evaluate(questions_file, output_file, mode):
         raise ValueError("Evaluation dataset is empty")
 
     print(f"Retrieval mode: {mode}")
+    token = login_for_evaluation()
 
     # Warm-up request excluded from evaluation
     print("Warming up retrieval pipeline...")
-    fetch_results(questions[0]["question"], mode)
+    fetch_results(questions[0]["question"], mode, token)
 
     cases = []
 
@@ -115,7 +114,8 @@ def evaluate(questions_file, output_file, mode):
 
         results, latency = fetch_results(
             item["question"],
-            mode
+            mode,
+            token
         )
 
         rank = 0
@@ -208,6 +208,12 @@ if __name__ == "__main__":
             args.mode
         )
 
+    except HTTPError as error:
+        raise SystemExit(
+            f"API request failed: HTTP {error.code} "
+            f"- {error.reason}"
+        )
+    
     except URLError as error:
         raise SystemExit(
             f"Could not reach the FastAPI server: {error}"

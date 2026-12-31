@@ -76,18 +76,42 @@ def add_chunks(chunks, document_id, filename,file_hash):
 
 
 
-def search_chunks(query, top_k=3, max_distance=0.80):
+def search_chunks(
+    query,
+    top_k=3,
+    max_distance=0.80,
+    allowed_document_ids=None
+):
 
-    if collection.count() == 0:
+    if not allowed_document_ids:
+        return []
+
+    where_filter = {
+        "document_id": {
+            "$in": allowed_document_ids
+        }
+    }
+
+    eligible = collection.get(
+        where=where_filter,
+        include=["metadatas"]
+    )
+
+    if not eligible["ids"]:
         return []
 
     # Convert question into an embedding
     query_embedding = model.encode([query]).tolist()
 
     results = collection.query(
-        query_embeddings=query_embedding,       
-        n_results=min(top_k, collection.count())
+        query_embeddings=query_embedding,
+        n_results=min(
+            top_k,
+            len(eligible["ids"])
+        ),
+        where=where_filter
     )
+
     print("Retrieved distances:", results["distances"][0])
 
     matches = []
@@ -96,7 +120,7 @@ def search_chunks(query, top_k=3, max_distance=0.80):
 
         distance = results["distances"][0][i]
 
-        # Ignore chunks that are not sufficiently similar
+        # Ignore insufficiently similar chunks
         if distance > max_distance:
             continue
 
@@ -108,16 +132,23 @@ def search_chunks(query, top_k=3, max_distance=0.80):
 
     return matches
 
-def search_hybrid_chunks(query, top_k=6, candidate_k=20):
-
+def search_hybrid_chunks(query, top_k=6, candidate_k=20,allowed_document_ids=None):
+    if not allowed_document_ids:
+        return []
     # 1. Semantic search
     dense_results = search_chunks(
         query,
-        top_k=candidate_k
+        top_k=candidate_k,
+        allowed_document_ids=allowed_document_ids
     )
 
     # 2. Load chunks for keyword search
     stored = collection.get(
+        where={
+            "document_id": {
+                "$in": allowed_document_ids
+            }
+        },
         include=["documents", "metadatas"]
     )
 
@@ -181,25 +212,36 @@ def search_hybrid_chunks(query, top_k=6, candidate_k=20):
 
     return ranked_results[:top_k]
 
-def search_adaptive_chunks(query, top_k=6):
+def search_adaptive_chunks(
+    query,
+    top_k=6,
+    allowed_document_ids=None
+):
 
     if contains_identifier(query):
 
         return search_hybrid_chunks(
             query,
-            top_k=top_k
+            top_k=top_k,
+            allowed_document_ids=allowed_document_ids
         )
 
     return search_chunks(
         query,
-        top_k=top_k
+        top_k=top_k,
+        allowed_document_ids=allowed_document_ids
     )
 
-def search_reranked_chunks(query, top_k=6):
+def search_reranked_chunks(
+    query,
+    top_k=6,
+    allowed_document_ids=None
+):
 
     results = search_adaptive_chunks(
         query,
-        top_k=top_k
+        top_k=top_k,
+        allowed_document_ids=allowed_document_ids
     )
 
     return rerank_chunks(
