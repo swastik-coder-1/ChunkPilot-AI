@@ -134,8 +134,13 @@ def get_current_user(
 def register(
     request: RegisterRequest,
     db: Session = Depends(get_db)
+    
 ):
-
+    if os.getenv("ALLOW_PUBLIC_REGISTRATION", "true").lower() != "true":
+            raise HTTPException(
+                status_code=403,
+                detail="Public registration is currently disabled."
+            )
     email = request.email.lower()
 
     existing_user = db.query(User).filter(

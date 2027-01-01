@@ -1,60 +1,41 @@
-from fastapi.responses import FileResponse
-import shutil
+import os
+import re
+import uuid
+import hashlib
+from urllib.parse import quote
 from typing import Literal
-from pydantic import BaseModel
+
+import pymupdf
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
+from fastapi.responses import Response
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
 from gemini_service import generate_answer
 from auth import router as auth_router, get_current_user
 from admin import router as admin_router
-from vector_store import (
-    model,
-    add_chunks,
-    search_chunks,
-    search_hybrid_chunks,
-    search_adaptive_chunks,
-    search_reranked_chunks,
-    delete_document_chunks
-)
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
-import uuid
-import pymupdf
-import json
-import hashlib
-from fastapi import Depends
-from sqlalchemy.orm import Session
-
 from database import get_db
 from models import Document, QuestionHistory, User
-import subprocess
+from cloud_vector_store import add_chunks, retrieve_chunks, count_chunks
 
-# Locate Tesseract OCR executable
-TESSERACT_PATH = shutil.which("tesseract")
+MAX_FILE_SIZE = 3 * 1024 * 1024
+MAX_PAGES = 40
+MAX_CHUNKS = 120
+MAX_DOCUMENTS_PER_USER = 10
+MAX_QUESTION_LENGTH = 2000
 
-if not TESSERACT_PATH:
-    default_tesseract = Path(
-        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-    )
 
-    if default_tesseract.exists():
-        TESSERACT_PATH = str(default_tesseract)
-
-if TESSERACT_PATH:
-    print("Tesseract detected:", TESSERACT_PATH)
-else:
-    print(
-        "WARNING: Tesseract is not installed. "
-        "Image-based PDF text extraction will be unavailable."
-    )
 class QuestionRequest(BaseModel):
 
-    question: str
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
 
     mode: Literal[
         "semantic",
         "hybrid",
-        "adaptive",
-        "reranked"
+        "adaptive"
     ] = "adaptive"
 app = FastAPI(
     title="Enterprise AI Knowledge Assistant",
@@ -65,26 +46,16 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=list(dict.fromkeys([
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://chunk-pilot-ai.vercel.app",
+        *([os.environ["FRONTEND_ORIGIN"].rstrip("/")] if os.getenv("FRONTEND_ORIGIN") else [])
+    ])),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-BASE_DIR = Path(__file__).parent
-
-UPLOAD_DIR = BASE_DIR / "uploads"
-TEXT_DIR = BASE_DIR / "extracted_text"
-
-UPLOAD_DIR.mkdir(exist_ok=True)
-TEXT_DIR.mkdir(exist_ok=True)
-
-CHUNK_DIR = BASE_DIR / "chunks"
-
-CHUNK_DIR.mkdir(exist_ok=True)
-
-documents = []
-
 
 @app.get("/")
 def home():
@@ -102,164 +73,52 @@ def health():
 
 
 def extract_pdf_pages(pdf_content):
-
     try:
-        pdf = pymupdf.open(
-            stream=pdf_content,
-            filetype="pdf"
-        )
+        with pymupdf.open(stream=pdf_content, filetype="pdf") as pdf:
+            if pdf.needs_pass:
+                raise HTTPException(status_code=400, detail="Password-protected PDFs are unsupported")
+            if len(pdf) > MAX_PAGES:
+                raise HTTPException(status_code=413, detail=f"PDF cannot exceed {MAX_PAGES} pages")
+            return [page.get_text("text") for page in pdf]
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Could not read this PDF file")
 
-        extracted_pages = []
-
-        for page_number, page in enumerate(pdf, start=1):
-
-            # Extract normal PDF text
-            page_text = page.get_text("text")
-
-            # Check whether the page contains images
-            images = page.get_images(full=True)
-
-            page_area = page.rect.width * page.rect.height
-            image_area = 0
-
-# Calculate the area occupied by images
-            for img in images:
-                image_rects = page.get_image_rects(img[0])
-
-                for rect in image_rects:
-                    image_area += rect.width * rect.height
-
-            image_coverage = (
-                image_area / page_area
-            ) * 100 if page_area > 0 else 0
-
-# OCR only when images occupy at least 5% of the page
-            if images and image_coverage >= 5:
-                try:
-                    # Render the page as an image
-                    pix = page.get_pixmap(dpi=300)
-
-                    # Run Tesseract OCR
-                    result = subprocess.run(
-                        [
-                            TESSERACT_PATH,
-                            "stdin",
-                            "stdout",
-                            "-l",
-                            "eng",
-                            "--psm",
-                            "11"
-                        ],
-                        input=pix.tobytes("png"),
-                        capture_output=True,
-                        check=True
-                    )
-
-                    ocr_text = result.stdout.decode(
-                        "utf-8",
-                        errors="replace"
-                    )
-
-                    # Keep native text and add OCR text
-                    # without duplicating identical lines
-                    existing_lines = {
-                        line.strip().lower()
-                        for line in page_text.splitlines()
-                        if line.strip()
-                    }
-
-                    new_lines = [
-                        line for line in ocr_text.splitlines()
-                        if line.strip()
-                        and line.strip().lower() not in existing_lines
-                    ]
-
-                    if new_lines:
-                        page_text += "\n" + "\n".join(new_lines)
-
-                    print(f"OCR processed page {page_number}")
-
-                except Exception as ocr_error:
-                    print(
-                        f"OCR failed on page {page_number}:",
-                        ocr_error
-                    )
-
-            extracted_pages.append(page_text)
-
-        pdf.close()
-
-        return extracted_pages
-
-    except Exception as error:
-        print("PDF extraction error:", error)
-
-        raise HTTPException(
-            status_code=400,
-            detail="Could not read this PDF file"
-        )
 
 def extract_pdf_text(pdf_content):
-
     pages = extract_pdf_pages(pdf_content)
+    return "\n".join(
+        f"\n--- Page {number} ---\n{page}"
+        for number, page in enumerate(pages, 1) if page.strip()
+    ), len(pages)
 
-    extracted_text = "\n".join(
-        f"\n--- Page {page_number} ---\n{page_text}"
-        for page_number, page_text in enumerate(pages, start=1)
-        if page_text.strip()
-    )
 
-    return extracted_text, len(pages)
-
-def create_chunks(text, chunk_size=220, overlap=32):
-
-    tokenizer = model.tokenizer
-
-    # Validate chunk settings
+def create_chunks(text, chunk_size=1000, overlap=150):
+    """Character windows with whitespace-aware boundaries; no local tokenizer."""
     if not 0 <= overlap < chunk_size:
         raise ValueError("Invalid chunk size or overlap")
-
-    # Convert text into tokens while preserving positions
-    encoded = tokenizer(
-        text,
-        add_special_tokens=False,
-        return_offsets_mapping=True,
-        truncation=False,
-        verbose=False
-    )
-
-    offsets = encoded["offset_mapping"]
-
     chunks = []
     start = 0
-
-    while start < len(offsets):
-
-        end = min(start + chunk_size, len(offsets))
-
-        # Find original character positions
-        start_char = offsets[start][0]
-        end_char = offsets[end - 1][1]
-
-        # Preserve original text
-        chunk_text = text[start_char:end_char].strip()
-
+    while start < len(text):
+        end = min(start + chunk_size, len(text))
+        if end < len(text):
+            # Prefer a whitespace boundary in the final quarter of a window.
+            breaks = list(re.finditer(r"\s", text[start + chunk_size * 3 // 4:end]))
+            if breaks:
+                end = start + chunk_size * 3 // 4 + breaks[-1].end()
+        chunk_text = text[start:end].strip()
         if chunk_text:
-            chunk = {
+            chunks.append({
                 "chunk_index": len(chunks) + 1,
                 "text": chunk_text,
-                "word_count": len(chunk_text.split()),
-                "token_count": end - start
-            }
-
-            chunks.append(chunk)
-
-        if end == len(offsets):
+                "word_count": len(chunk_text.split())
+            })
+        if end == len(text):
             break
-
-        start = end - overlap
-
+        start = max(start + 1, end - overlap)
     return chunks
+
 
 def create_page_chunks(pages):
 
@@ -299,135 +158,70 @@ def prepare_document(pdf_content):
     return extracted_text, len(pages), document_chunks
 
 @app.post("/documents/upload", dependencies=[Depends(get_current_user)])
-async def upload_document(
+def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    MAX_FILE_SIZE = 10 * 1024 * 1024
-
     if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF files are allowed"
-        )
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
 
-    content = await file.read(MAX_FILE_SIZE + 1)
-
+    content = file.file.read(MAX_FILE_SIZE + 1)
     if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail="File size must be below 10 MB"
-        )
-
+        raise HTTPException(status_code=413, detail="PDF size must be at most 3 MB")
     if not content.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid PDF file"
-        )
+        raise HTTPException(status_code=400, detail="Invalid PDF file")
 
-    # Generate SHA-256 hash
     file_hash = hashlib.sha256(content).hexdigest()
-
-    # Check for duplicate documents
+    # Serialize uploads for the same account to protect the document quota.
+    db.query(User).filter(User.id == current_user.id).with_for_update().one()
     existing_document = db.query(Document).filter(
-        Document.file_hash == file_hash,
-        Document.owner_id == current_user.id
+        Document.file_hash == file_hash, Document.owner_id == current_user.id
     ).first()
-
     if existing_document:
-        raise HTTPException(
-            status_code=409,
-            detail="This PDF has already been uploaded."
-        )
+        raise HTTPException(status_code=409, detail="This PDF has already been uploaded.")
+    if db.query(Document).filter(Document.owner_id == current_user.id).count() >= MAX_DOCUMENTS_PER_USER:
+        raise HTTPException(status_code=429, detail="Cloud demo document limit reached (10 per account)")
 
-    # Extract PDF text
     extracted_text, page_count, document_chunks = prepare_document(content)
-
     if not document_chunks:
-        raise HTTPException(
-            status_code=422,
-            detail="No extractable text found in this PDF"
-        )
+        raise HTTPException(status_code=422, detail="No extractable text. Cloud demo requires a text-based PDF.")
+    if len(document_chunks) > MAX_CHUNKS:
+        raise HTTPException(status_code=413, detail="Too much extracted text for the cloud demo")
 
-    # Generate document ID and file paths
     document_id = str(uuid.uuid4())
-
-    pdf_path = UPLOAD_DIR / f"{document_id}.pdf"
-    text_path = TEXT_DIR / f"{document_id}.txt"
-    chunk_path = CHUNK_DIR / f"{document_id}.json"
+    filename = file.filename.replace("\\", "/").split("/")[-1][:255]
 
     try:
-        # Save original PDF
-        pdf_path.write_bytes(content)
-
-        # Save extracted text
-        text_path.write_text(
-            extracted_text,
-            encoding="utf-8"
-        )
-
-        
-
-        # Save chunks as JSON
-        with chunk_path.open("w", encoding="utf-8") as f:
-            json.dump(
-                document_chunks,
-                f,
-                indent=4,
-                ensure_ascii=False
-            )
-
-        # Generate embeddings and store in ChromaDB
-        stored_chunks = add_chunks(
-            document_chunks,
-            document_id,
-            file.filename,
-            file_hash
-        )
-
-        print("Chunks stored in ChromaDB:", stored_chunks)
-
-        # Save metadata in PostgreSQL
-        new_document = Document(
+        document = Document(
             document_id=document_id,
-            filename=file.filename,
+            filename=filename,
             file_hash=file_hash,
-            file_path=str(pdf_path),
-            total_chunks=stored_chunks,
+            file_path=f"postgresql:{document_id}",
+            total_chunks=len(document_chunks),
             owner_id=current_user.id
         )
-
-        db.add(new_document)
+        db.add(document)
+        db.flush()
+        db.execute(text("""
+            INSERT INTO cloud_document_files (document_id, pdf_data)
+            VALUES (:document_id, :pdf_data)
+        """), {"document_id": document_id, "pdf_data": content})
+        stored_chunks = add_chunks(db, document_chunks, document_id)
+        document.total_chunks = stored_chunks
         db.commit()
-
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Duplicate document or document storage conflict")
     except Exception as error:
         db.rollback()
-
-        # Clean up ChromaDB
-        try:
-            delete_document_chunks(document_id)
-        except Exception as cleanup_error:
-            print("ChromaDB cleanup error:", cleanup_error)
-
-        # Clean up generated files
-        for path in [pdf_path, text_path, chunk_path]:
-            try:
-                path.unlink(missing_ok=True)
-            except OSError as cleanup_error:
-                print("File cleanup error:", cleanup_error)
-
-        print("Document upload error:", error)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Document upload failed. Temporary data was cleaned up where possible."
-        )
+        print("Cloud document upload failed:", type(error).__name__)
+        raise HTTPException(status_code=502, detail="Document processing failed. Please check backend logs and Gemini quota.")
 
     return {
         "id": document_id,
         "document_id": document_id,
-        "filename": file.filename,
+        "filename": filename,
         "status": "processed",
         "pages": page_count,
         "characters": len(extracted_text),
@@ -435,35 +229,6 @@ async def upload_document(
         "stored_chunks": stored_chunks
     }
 
-def get_allowed_document_ids(db, user):
-
-    documents = db.query(
-        Document.document_id
-    ).filter(
-        Document.owner_id == user.id
-    ).all()
-
-    return [document[0] for document in documents]
-
-def retrieve_chunks(
-    question,
-    mode,
-    top_k=6,
-    allowed_document_ids=None
-):
-
-    strategies = {
-        "semantic": search_chunks,
-        "hybrid": search_hybrid_chunks,
-        "adaptive": search_adaptive_chunks,
-        "reranked": search_reranked_chunks
-    }
-
-    return strategies[mode](
-        question,
-        top_k=top_k,
-        allowed_document_ids=allowed_document_ids
-    )
 
 @app.get("/search", dependencies=[Depends(get_current_user)])
 def search_documents(
@@ -471,8 +236,7 @@ def search_documents(
     mode: Literal[
         "semantic",
         "hybrid",
-        "adaptive",
-        "reranked"
+        "adaptive"
     ] = "semantic",
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -485,17 +249,14 @@ def search_documents(
             detail="Search query cannot be empty"
         )
 
-    allowed_ids = get_allowed_document_ids(
-        db,
-        current_user
-    )
+    if len(q) > MAX_QUESTION_LENGTH:
+        raise HTTPException(status_code=400, detail="Search query is too long")
 
-    results = retrieve_chunks(
-        q,
-        mode,
-        top_k=6,
-        allowed_document_ids=allowed_ids
-    )
+    try:
+        results = retrieve_chunks(db, q, mode, current_user.id, top_k=6)
+    except Exception as error:
+        print("Cloud search failed:", type(error).__name__)
+        raise HTTPException(status_code=502, detail="Search unavailable. Please try again later.")
 
     return {
         "query": q,
@@ -516,18 +277,11 @@ def ask_question(
             detail="Question cannot be empty"
         )
 
-    # Retrieve relevant document chunks
-    allowed_ids = get_allowed_document_ids(
-    db,
-    current_user
-    )
-
-    results = retrieve_chunks(
-    question,
-    request.mode,
-    top_k=6,
-    allowed_document_ids=allowed_ids
-    )
+    try:
+        results = retrieve_chunks(db, question, request.mode, current_user.id, top_k=6)
+    except Exception as error:
+        print("Cloud search failed:", type(error).__name__)
+        raise HTTPException(status_code=502, detail="Search unavailable. Please try again later.")
 
     # Handle questions with no relevant results
     if not results:
@@ -703,22 +457,8 @@ def delete_document(
     filename = document.filename
 
     try:
-        # 1. Delete embeddings from ChromaDB
-        deleted_chunks = delete_document_chunks(document_id)
-
-        # 2. Delete original PDF
-        pdf_path = Path(document.file_path)
-        pdf_path.unlink(missing_ok=True)
-
-        # 3. Delete extracted text
-        text_path = TEXT_DIR / f"{document_id}.txt"
-        text_path.unlink(missing_ok=True)
-
-        # 4. Delete chunk JSON
-        chunk_path = CHUNK_DIR / f"{document_id}.json"
-        chunk_path.unlink(missing_ok=True)
-
-        # 5. Delete metadata from PostgreSQL
+        deleted_chunks = count_chunks(db, document_id)
+        # Database foreign keys cascade to PDF bytes and vector chunks.
         db.delete(document)
         db.commit()
 
@@ -727,15 +467,11 @@ def delete_document(
             "filename": filename,
             "deleted_chunks": deleted_chunks
         }
-
     except Exception as error:
         db.rollback()
-        print("Document deletion error:", error)
+        print("Document deletion error:", type(error).__name__)
+        raise HTTPException(status_code=500, detail="Could not delete this document")
 
-        raise HTTPException(
-            status_code=500,
-            detail="Could not completely delete the document"
-        )
 
 @app.get("/documents/{document_id}/view")
 def view_document(
@@ -755,20 +491,17 @@ def view_document(
             detail="Document not found"
         )
 
-    pdf_path = UPLOAD_DIR / f"{document_id}.pdf"
+    pdf_data = db.execute(text("""
+        SELECT pdf_data FROM cloud_document_files WHERE document_id = :document_id
+    """), {"document_id": str(document_id)}).scalar_one_or_none()
+    if pdf_data is None:
+        raise HTTPException(status_code=404, detail="Document PDF not found")
 
-    if not pdf_path.is_file() or pdf_path.is_symlink():
-        raise HTTPException(
-            status_code=404,
-            detail="PDF file not found"
-        )
-
-    return FileResponse(
-        path=pdf_path,
+    return Response(
+        content=bytes(pdf_data),
         media_type="application/pdf",
-        filename=document.filename,
-        content_disposition_type="inline",
         headers={
+            "Content-Disposition": "inline; filename*=UTF-8''" + quote(document.filename, safe=""),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff"
         }
