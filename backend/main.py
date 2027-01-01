@@ -1,10 +1,17 @@
+from fastapi.responses import FileResponse
 import shutil
+from typing import Literal
 from pydantic import BaseModel
 from gemini_service import generate_answer
-
+from auth import router as auth_router, get_current_user
+from admin import router as admin_router
 from vector_store import (
+    model,
     add_chunks,
     search_chunks,
+    search_hybrid_chunks,
+    search_adaptive_chunks,
+    search_reranked_chunks,
     delete_document_chunks
 )
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -18,7 +25,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Document, QuestionHistory
+from models import Document, QuestionHistory, User
 import subprocess
 
 # Locate Tesseract OCR executable
@@ -40,13 +47,22 @@ else:
         "Image-based PDF text extraction will be unavailable."
     )
 class QuestionRequest(BaseModel):
+
     question: str
+
+    mode: Literal[
+        "semantic",
+        "hybrid",
+        "adaptive",
+        "reranked"
+    ] = "adaptive"
 app = FastAPI(
     title="Enterprise AI Knowledge Assistant",
     description="AI-powered enterprise document assistant",
     version="1.0.0"
 )
-
+app.include_router(auth_router)
+app.include_router(admin_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -85,7 +101,7 @@ def health():
 # Extract text from a PDF
 
 
-def extract_pdf_text(pdf_content):
+def extract_pdf_pages(pdf_content):
 
     try:
         pdf = pymupdf.open(
@@ -169,13 +185,11 @@ def extract_pdf_text(pdf_content):
                         ocr_error
                     )
 
-            extracted_pages.append(
-                f"\n--- Page {page_number} ---\n{page_text}"
-            )
+            extracted_pages.append(page_text)
 
         pdf.close()
 
-        return "\n".join(extracted_pages), len(extracted_pages)
+        return extracted_pages
 
     except Exception as error:
         print("PDF extraction error:", error)
@@ -185,41 +199,110 @@ def extract_pdf_text(pdf_content):
             detail="Could not read this PDF file"
         )
 
+def extract_pdf_text(pdf_content):
 
-def create_chunks(text, chunk_size=500, overlap=75):
+    pages = extract_pdf_pages(pdf_content)
 
-    words = text.split()
+    extracted_text = "\n".join(
+        f"\n--- Page {page_number} ---\n{page_text}"
+        for page_number, page_text in enumerate(pages, start=1)
+        if page_text.strip()
+    )
+
+    return extracted_text, len(pages)
+
+def create_chunks(text, chunk_size=220, overlap=32):
+
+    tokenizer = model.tokenizer
+
+    # Validate chunk settings
+    if not 0 <= overlap < chunk_size:
+        raise ValueError("Invalid chunk size or overlap")
+
+    # Convert text into tokens while preserving positions
+    encoded = tokenizer(
+        text,
+        add_special_tokens=False,
+        return_offsets_mapping=True,
+        truncation=False,
+        verbose=False
+    )
+
+    offsets = encoded["offset_mapping"]
 
     chunks = []
     start = 0
 
-    while start < len(words):
+    while start < len(offsets):
 
-        end = min(start + chunk_size, len(words))
+        end = min(start + chunk_size, len(offsets))
 
-        chunk_text = " ".join(words[start:end])
+        # Find original character positions
+        start_char = offsets[start][0]
+        end_char = offsets[end - 1][1]
 
-        chunk = {
-            "chunk_index": len(chunks) + 1,
-            "text": chunk_text,
-            "word_count": end - start
-        }
+        # Preserve original text
+        chunk_text = text[start_char:end_char].strip()
 
-        chunks.append(chunk)
+        if chunk_text:
+            chunk = {
+                "chunk_index": len(chunks) + 1,
+                "text": chunk_text,
+                "word_count": len(chunk_text.split()),
+                "token_count": end - start
+            }
 
-        if end == len(words):
+            chunks.append(chunk)
+
+        if end == len(offsets):
             break
 
         start = end - overlap
 
     return chunks
 
+def create_page_chunks(pages):
 
+    all_chunks = []
 
-@app.post("/documents/upload")
+    for page_number, page_text in enumerate(pages, start=1):
+
+        # Skip empty pages
+        if not page_text.strip():
+            continue
+
+        page_chunks = create_chunks(page_text)
+
+        for chunk in page_chunks:
+
+            chunk["page_number"] = page_number
+
+            # Maintain unique chunk numbers across the PDF
+            chunk["chunk_index"] = len(all_chunks) + 1
+
+            all_chunks.append(chunk)
+
+    return all_chunks
+
+def prepare_document(pdf_content):
+
+    pages = extract_pdf_pages(pdf_content)
+
+    extracted_text = "\n".join(
+        f"\n--- Page {page_number} ---\n{page_text}"
+        for page_number, page_text in enumerate(pages, start=1)
+        if page_text.strip()
+    )
+
+    document_chunks = create_page_chunks(pages)
+
+    return extracted_text, len(pages), document_chunks
+
+@app.post("/documents/upload", dependencies=[Depends(get_current_user)])
 async def upload_document(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -248,7 +331,8 @@ async def upload_document(
 
     # Check for duplicate documents
     existing_document = db.query(Document).filter(
-        Document.file_hash == file_hash
+        Document.file_hash == file_hash,
+        Document.owner_id == current_user.id
     ).first()
 
     if existing_document:
@@ -258,9 +342,9 @@ async def upload_document(
         )
 
     # Extract PDF text
-    extracted_text, page_count = extract_pdf_text(content)
+    extracted_text, page_count, document_chunks = prepare_document(content)
 
-    if not extracted_text.strip():
+    if not document_chunks:
         raise HTTPException(
             status_code=422,
             detail="No extractable text found in this PDF"
@@ -283,8 +367,7 @@ async def upload_document(
             encoding="utf-8"
         )
 
-        # Create chunks
-        document_chunks = create_chunks(extracted_text)
+        
 
         # Save chunks as JSON
         with chunk_path.open("w", encoding="utf-8") as f:
@@ -311,7 +394,8 @@ async def upload_document(
             filename=file.filename,
             file_hash=file_hash,
             file_path=str(pdf_path),
-            total_chunks=stored_chunks
+            total_chunks=stored_chunks,
+            owner_id=current_user.id
         )
 
         db.add(new_document)
@@ -351,28 +435,78 @@ async def upload_document(
         "stored_chunks": stored_chunks
     }
 
-@app.get("/search")
-def search_documents(q: str):
+def get_allowed_document_ids(db, user):
+
+    documents = db.query(
+        Document.document_id
+    ).filter(
+        Document.owner_id == user.id
+    ).all()
+
+    return [document[0] for document in documents]
+
+def retrieve_chunks(
+    question,
+    mode,
+    top_k=6,
+    allowed_document_ids=None
+):
+
+    strategies = {
+        "semantic": search_chunks,
+        "hybrid": search_hybrid_chunks,
+        "adaptive": search_adaptive_chunks,
+        "reranked": search_reranked_chunks
+    }
+
+    return strategies[mode](
+        question,
+        top_k=top_k,
+        allowed_document_ids=allowed_document_ids
+    )
+
+@app.get("/search", dependencies=[Depends(get_current_user)])
+def search_documents(
+    q: str,
+    mode: Literal[
+        "semantic",
+        "hybrid",
+        "adaptive",
+        "reranked"
+    ] = "semantic",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
 
     if not q.strip():
+
         raise HTTPException(
             status_code=400,
             detail="Search query cannot be empty"
         )
 
-    results = search_chunks(q, top_k=6)
+    allowed_ids = get_allowed_document_ids(
+        db,
+        current_user
+    )
+
+    results = retrieve_chunks(
+        q,
+        mode,
+        top_k=6,
+        allowed_document_ids=allowed_ids
+    )
 
     return {
         "query": q,
+        "mode": mode,
         "results": results
     }
-
-
-
-@app.post("/ask")
+@app.post("/ask", dependencies=[Depends(get_current_user)])
 def ask_question(
     request: QuestionRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     question = request.question.strip()
 
@@ -383,7 +517,17 @@ def ask_question(
         )
 
     # Retrieve relevant document chunks
-    results = search_chunks(question, top_k=6)
+    allowed_ids = get_allowed_document_ids(
+    db,
+    current_user
+    )
+
+    results = retrieve_chunks(
+    question,
+    request.mode,
+    top_k=6,
+    allowed_document_ids=allowed_ids
+    )
 
     # Handle questions with no relevant results
     if not results:
@@ -392,7 +536,8 @@ def ask_question(
         history = QuestionHistory(
             question=question,
             answer=answer,
-            sources_count=0
+            sources_count=0,
+            owner_id=current_user.id
         )
 
         try:
@@ -410,6 +555,7 @@ def ask_question(
         return {
             "question": question,
             "answer": answer,
+            "mode": request.mode,
             "sources": []
         }
 
@@ -417,7 +563,8 @@ def ask_question(
     context = "\n\n".join([
         f"""
         Source: {item['metadata']['filename']}
-        Page/Chunk: {item['metadata']['chunk_index']}
+        PDF Page: {item['metadata'].get('page_number', 'Unknown')}
+        Chunk: {item['metadata']['chunk_index']}
 
         Content:
         {item['text']}
@@ -447,7 +594,8 @@ def ask_question(
     history = QuestionHistory(
         question=question,
         answer=answer,
-        sources_count=len(results)
+        sources_count=len(results),
+        owner_id=current_user.id
     )
 
     try:
@@ -466,27 +614,40 @@ def ask_question(
     return {
         "question": question,
         "answer": answer,
+        "mode": request.mode,
         "sources": [
             {
+                "document_id": item["metadata"]["document_id"],
                 "filename": item["metadata"]["filename"],
+                "page_number": item["metadata"].get("page_number"),
                 "chunk_index": item["metadata"]["chunk_index"]
             }
             for item in results
         ]
     }
 
-@app.get("/questions/count")
-def get_question_count(db: Session = Depends(get_db)):
+@app.get("/questions/count", dependencies=[Depends(get_current_user)])
+def get_question_count(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
 
-    total_questions = db.query(QuestionHistory).count()
+    total_questions = db.query(QuestionHistory).filter(
+        QuestionHistory.owner_id == current_user.id
+    ).count()
 
     return {
         "total_questions": total_questions
     }
-@app.get("/questions")
-def get_question_history(db: Session = Depends(get_db)):
+@app.get("/questions", dependencies=[Depends(get_current_user)])   
+def get_question_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
 
-    questions = db.query(QuestionHistory).order_by(
+    questions = db.query(QuestionHistory).filter(
+        QuestionHistory.owner_id == current_user.id
+    ).order_by(
         QuestionHistory.created_at.desc()
     ).all()
 
@@ -500,10 +661,15 @@ def get_question_history(db: Session = Depends(get_db)):
         }
         for item in questions
     ]
-@app.get("/documents")
-def get_documents(db: Session = Depends(get_db)):
+@app.get("/documents", dependencies=[Depends(get_current_user)])
+def get_documents(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
 
-    all_documents = db.query(Document).order_by(
+    all_documents = db.query(Document).filter(
+        Document.owner_id == current_user.id
+    ).order_by(
         Document.uploaded_at.desc()
     ).all()
 
@@ -517,14 +683,15 @@ def get_documents(db: Session = Depends(get_db)):
         for doc in all_documents
     ]
 
-
-@app.delete("/documents/{document_id}")
+@app.delete("/documents/{document_id}", dependencies=[Depends(get_current_user)])
 def delete_document(
     document_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     document = db.query(Document).filter(
-        Document.document_id == document_id
+        Document.document_id == document_id,
+        Document.owner_id == current_user.id
     ).first()
 
     if not document:
@@ -569,3 +736,40 @@ def delete_document(
             status_code=500,
             detail="Could not completely delete the document"
         )
+
+@app.get("/documents/{document_id}/view")
+def view_document(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+
+    document = db.query(Document).filter(
+        Document.document_id == str(document_id),
+        Document.owner_id == current_user.id
+    ).first()
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    pdf_path = UPLOAD_DIR / f"{document_id}.pdf"
+
+    if not pdf_path.is_file() or pdf_path.is_symlink():
+        raise HTTPException(
+            status_code=404,
+            detail="PDF file not found"
+        )
+
+    return FileResponse(
+        path=pdf_path,
+        media_type="application/pdf",
+        filename=document.filename,
+        content_disposition_type="inline",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff"
+        }
+    )

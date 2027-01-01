@@ -1,0 +1,8 @@
+{
+    "total_questions": 30,
+    "hit_at_1": 0.8333333333333334,
+    "hit_at_3": 1.0,
+    "hit_at_6": 1.0,
+    "mrr_at_6": 0.9111111111111111,
+    "average_latency_seconds": 0.3096316199999516
+}

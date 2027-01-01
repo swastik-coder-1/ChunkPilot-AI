@@ -1,0 +1,76 @@
+.pdf-preview-dialog {
+    width: 90vw;
+    max-width: 1200px;
+    height: 85vh;
+    padding: 0;
+    margin: auto;
+    border: none;
+    border-radius: 14px;
+    background: white;
+    overflow: hidden;
+}
+
+.pdf-preview-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.pdf-preview-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.65);
+}
+
+.pdf-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.pdf-preview-header h3 {
+    margin: 0 0 5px;
+    color: #1f2937;
+    overflow-wrap: anywhere;
+}
+
+.pdf-preview-header p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.pdf-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    background: #f3f4f6;
+    color: #374151;
+    cursor: pointer;
+}
+
+.pdf-close-btn:hover {
+    background: #e5e7eb;
+}
+
+.pdf-preview-frame {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border: none;
+}
+
+.pdf-preview-message {
+    padding: 30px;
+    text-align: center;
+    color: #6b7280;
+}
+
+@media (max-width: 768px) {
+    .pdf-preview-dialog {
+        width: 96vw;
+        height: 90vh;
+    }
+}

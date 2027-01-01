@@ -1,7 +1,7 @@
-
+import PdfPreview from "../components/PdfPreview";
 import { useState } from "react";
 import { Send } from "lucide-react";
-import axios from "axios";
+import API from "../services/api";
 import "../styles/chat.css";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,7 +10,7 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 function Chat() {
     const [question, setQuestion] = useState("");
-
+    const [selectedSource, setSelectedSource] = useState(null);
     const [loading, setLoading] = useState(false);
 
     const [messages, setMessages] = useState([
@@ -37,22 +37,22 @@ function Chat() {
         setLoading(true);
 
         try {
-            const response = await axios.post(
-                "http://127.0.0.1:8000/ask",
+            const response = await API.post(
+                "/ask",
                 {
                     question: currentQuestion
                 }
             );
 
-           
-setMessages(previous => [
-    ...previous,
-    {
-        role: "ai",
-        text: response.data.answer,
-        sources: response.data.sources || []
-    }
-]);
+
+            setMessages(previous => [
+                ...previous,
+                {
+                    role: "ai",
+                    text: response.data.answer,
+                    sources: response.data.sources || []
+                }
+            ]);
 
 
         } catch (error) {
@@ -73,7 +73,12 @@ setMessages(previous => [
 
     return (
         <div className="chat-page">
-
+            {selectedSource && (
+                <PdfPreview
+                    source={selectedSource}
+                    onClose={() => setSelectedSource(null)}
+                />
+            )}
             <div className="page-header">
                 <div>
                     <h1>AI Assistant</h1>
@@ -95,26 +100,38 @@ setMessages(previous => [
                             </span>
 
                             <div className="chat-answer">
-    <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
-    >
-        {message.text}
-    </ReactMarkdown>
-</div>
+                                <ReactMarkdown
+                                    remarkPlugins={[remarkGfm, remarkMath]}
+                                    rehypePlugins={[rehypeKatex]}
+                                >
+                                    {message.text}
+                                </ReactMarkdown>
+                            </div>
 
-{message.sources && message.sources.length > 0 && (
-    <div className="message-sources">
-        <strong>Sources:</strong>
+                            {message.sources && message.sources.length > 0 && (
+                                <div className="message-sources">
+                                    <strong>Retrieved Sources:</strong>
 
-        {message.sources.map((source, sourceIndex) => (
-            <div key={sourceIndex} className="source-item">
-                <span>📄 {source.filename}</span>
-                <small>Chunk {source.chunk_index}</small>
-            </div>
-        ))}
-    </div>
-)}
+                                    {message.sources.map((source, sourceIndex) => (
+                                        <button
+                                            key={sourceIndex}
+                                            type="button"
+                                            className="source-item source-link"
+                                            disabled={!source.document_id}
+                                            onClick={() => setSelectedSource(source)}
+                                        >
+                                            <span>📄 {source.filename}</span>
+
+                                            <small>
+                                                {source.page_number != null
+                                                    ? `Page ${source.page_number} · Chunk ${source.chunk_index}`
+                                                    : `Chunk ${source.chunk_index} · Page unavailable`}
+                                                {" · View PDF"}
+                                            </small>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     ))}
 

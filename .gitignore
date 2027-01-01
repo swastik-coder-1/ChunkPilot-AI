@@ -34,3 +34,11 @@ Thumbs.db
 # Temporary OCR test outputs
 backend/ocr_extraction_test.txt
 backend/ocr_test_page25.png
+
+# Additional local development files
+.venv/
+.pytest_cache/
+backend/page_test.pdf
+backend/.env.local
+
+!.env.docker.example

@@ -1,205 +1,174 @@
-# ChunkPilot AI — Enterprise Knowledge Assistant
+# ChunkPilot AI
 
-ChunkPilot AI is an AI-powered enterprise knowledge assistant that allows users to upload PDF documents and ask questions about their contents using Retrieval-Augmented Generation (RAG).
-
-It retrieves relevant information from uploaded documents and uses Google Gemini to generate context-aware answers with source references.
+An enterprise knowledge assistant powered by Retrieval-Augmented Generation (RAG), designed to transform internal PDF documents into a searchable and interactive knowledge base.
 
 ## Features
 
-- **PDF Management:** Upload, view, and delete PDF documents.
-- **Document Processing:** Extract text and split documents into overlapping chunks.
-- **OCR Support:** Extract text from image-based PDF content using Tesseract OCR.
-- **Selective OCR:** Process pages based on image coverage to reduce unnecessary OCR operations.
-- **Semantic Search:** Retrieve relevant document content using vector embeddings.
-- **AI-Powered Answers:** Generate answers using Google Gemini.
-- **Source References:** Display source documents and associated chunks.
-- **Question History:** Store and review previous questions and answers.
-- **Dashboard:** Monitor uploaded documents, processed chunks, and questions.
-- **Duplicate Detection:** Prevent duplicate PDF uploads using SHA-256 hashing.
-- **Responsive Interface:** Support desktop, tablet, and mobile layouts.
+- PDF ingestion with Tesseract OCR fallback
+- Token-based overlapping chunking
+- Page-aware document indexing
+- Semantic vector search
+- BM25 keyword search
+- Hybrid retrieval using Reciprocal Rank Fusion
+- Adaptive retrieval strategy
+- Cross-encoder reranking
+- Gemini-powered grounded answer generation
+- Clickable PDF source citations
+- JWT-based authentication
+- User-specific document isolation
+- Role-based access control
+- Administrator user management dashboard
+- Persistent question history
+- Docker Compose deployment
 
 ## Technology Stack
 
-### Frontend
-- React
-- Vite
-- JavaScript
-- CSS3
-- Axios
-- React Router
-- React Markdown
-- KaTeX
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite |
+| Backend | FastAPI, Python |
+| Database | PostgreSQL, SQLAlchemy |
+| Vector Database | ChromaDB |
+| Embeddings | all-MiniLM-L6-v2 |
+| Reranking | MS MARCO MiniLM Cross-Encoder |
+| Keyword Search | BM25 |
+| LLM | Google Gemini |
+| PDF Processing | PyMuPDF |
+| OCR | Tesseract |
+| Authentication | JWT, Argon2 |
+| Containerization | Docker, Docker Compose |
+| Web Server | Nginx |
 
-### Backend
-- Python 3.12
-- FastAPI
-- SQLAlchemy
-- PyMuPDF
-- Tesseract OCR
-- PostgreSQL
+## System Architecture
 
-### AI and Data
-- Google Gemini API
-- Sentence Transformers (`all-MiniLM-L6-v2`)
-- ChromaDB
+```mermaid
+flowchart TD
+    A[React Frontend] --> B[Nginx]
+    B --> C[FastAPI Backend]
 
-*LangChain integration is planned for future development.*
+    C --> D[JWT Authentication and RBAC]
+    C --> E[Document Processing]
 
-## Architecture
+    E --> F[PDF Extraction and OCR]
+    F --> G[Page-Aware Token Chunking]
+    G --> H[Sentence Transformer Embeddings]
+    H --> I[ChromaDB]
 
-1. Users upload PDF documents through the React frontend.
-2. FastAPI validates the uploaded files.
-3. PyMuPDF extracts native PDF text.
-4. Pages containing substantial image content are selectively processed using Tesseract OCR.
-5. Extracted text is divided into overlapping chunks.
-6. Sentence Transformers generate vector embeddings.
-7. ChromaDB stores document chunks and their embeddings.
-8. PostgreSQL stores document metadata and question history.
-9. When a user asks a question, relevant chunks are retrieved through semantic search.
-10. Gemini generates an answer using the retrieved document context.
-11. The frontend displays the answer and its source references.
+    C --> J[Retrieval Pipeline]
+    J --> I
+    J --> K[BM25 Keyword Search]
+    J --> L[Cross-Encoder Reranking]
 
-## Project Structure
+    J --> M[Gemini API]
+    M --> N[Grounded Answer with Sources]
+    N --> A
 
-```text
-Enterprise Knowledge AI Assistant/
-│
-├── backend/
-│   ├── main.py
-│   ├── database.py
-│   ├── models.py
-│   ├── vector_store.py
-│   ├── gemini_service.py
-│   ├── init_db.py
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── styles/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── .gitignore
-└── README.md
+    C --> O[(PostgreSQL)]
 ```
+
+## Retrieval Evaluation
+
+The retrieval pipeline was evaluated using a synthetic
+30-question benchmark containing direct policy references
+and semantic paraphrases.
+
+| Strategy | Hit@1 | Hit@3 | MRR@6 |
+|---|---:|---:|---:|
+| Semantic | 83.33% | 100% | 0.9111 |
+| Hybrid | 90.00% | 100% | 0.9500 |
+| Adaptive | 93.33% | 100% | 0.9667 |
+| Reranked | 96.67% | 100% | 0.9833 |
+
+The latest semantic benchmark achieved an average retrieval
+latency of approximately 18.24 ms.
+
+The hybrid, adaptive and reranked metrics are from earlier
+development benchmarks.
+
+These results measure retrieval performance on a small
+synthetic dataset, not general answer accuracy.
 
 ## Getting Started
 
 ### Prerequisites
 
-Install the following software:
-
-- Python 3.12
-- Node.js and npm
-- PostgreSQL
-- Tesseract OCR
+- Docker Desktop or Docker Engine with Compose
 - Google Gemini API key
+- Internet access for initial dependency and model downloads
 
-### Tesseract OCR Installation
+### Clone the repository
 
-Tesseract is an external application and is not installed through `requirements.txt`.
-
-For Windows:
-
-1. Install Tesseract OCR using the UB Mannheim Windows installer.
-2. Make sure the English language data (`eng.traineddata`) is installed.
-3. The application automatically checks Windows PATH and the default installation location:
-
-```text
-C:\Program Files\Tesseract-OCR\tesseract.exe
+```bash
+git clone https://github.com/swastik-coder-1/ChunkPilot-AI.git
+cd ChunkPilot-AI
 ```
 
-If Tesseract is installed in a different location, configure its executable path in `backend/main.py`.
+### Environment configuration
 
-### 1. Clone the Repository
+Copy `.env.docker.example` to `.env.docker`.
 
-```cmd
-git clone YOUR_REPOSITORY_URL
-cd "Enterprise Knowledge AI Assistant"
+Configure:
+
+- POSTGRES_PASSWORD
+- GEMINI_API_KEY
+- JWT_SECRET_KEY
+
+Use a strong, randomly generated JWT secret.
+
+### Start the application
+
+```bash
+docker compose --env-file .env.docker up --build -d
 ```
 
-### 2. Backend Setup
+### Access the application
 
-```cmd
-cd backend
+- Frontend: http://localhost:5174
+- Swagger API: http://localhost:8001/docs
 
-python -m venv venv
+Register a new account, upload a PDF document and start
+asking questions through the AI Assistant.
 
-venv\Scripts\activate
+### Stop the application
 
-pip install -r requirements.txt
+```bash
+docker compose --env-file .env.docker down
 ```
 
-Create a `.env` file inside the backend directory using `.env.example` as a template.
+Persistent Docker volumes retain application data.
 
-Add your Gemini API key and PostgreSQL credentials.
+## Security
 
-### 3. Database Setup
+- Password hashing with Argon2
+- JWT-based authentication
+- Backend-enforced role-based authorization
+- Per-user document and search isolation
+- Authenticated PDF viewing
+- Environment-based secret management
 
-Create a PostgreSQL database named:
+## Limitations
 
-```text
-enterprise_knowledge_db
-```
-
-Initialize the database tables:
-
-```cmd
-python init_db.py
-```
-
-### 4. Start the Backend
-
-```cmd
-uvicorn main:app --reload
-```
-
-Backend API:
-
-http://127.0.0.1:8000
-
-Interactive API documentation:
-
-http://127.0.0.1:8000/docs
-
-### 5. Frontend Setup
-
-Open another terminal:
-
-```cmd
-cd frontend
-
-npm install
-
-npm run dev
-```
-
-Open the local URL displayed by Vite, usually:
-
-http://localhost:5173
-
-## Current Limitations
-
-- OCR currently uses the English language data.
-- OCR processing depends on the quality and readability of scanned documents.
-- Answers depend on the quality and relevance of retrieved document chunks.
-- The application currently uses a locally configured PostgreSQL database.
-- User authentication and multi-tenant access control are not yet implemented.
+- Retrieval evaluation uses a small synthetic benchmark.
+- LLM output may still contain inaccuracies.
+- Gemini API availability and quotas affect answer generation.
+- Local embedding and reranking performance depends on hardware.
+- Comprehensive security and production load testing remain
+  future work.
+- Sensitive company documents should not be submitted through
+  an unapproved external AI service.
 
 ## Future Improvements
 
-- Improve retrieval accuracy and ranking.
-- Support additional OCR languages.
-- Implement user authentication and role-based access control.
-- Add document-level access permissions.
-- Integrate LangChain into the existing RAG pipeline.
-- Deploy the application to a cloud platform.
-- Add automated testing and monitoring.
+- Larger independent evaluation datasets
+- Scalable lexical indexing
+- Background document processing
+- Automated integration and security testing
+- Production cloud deployment
 
----
+## Author
 
-**ChunkPilot AI — Making enterprise knowledge easier to access.**
+Swastik
+
+B.Tech Computer Science and Engineering
+
+GitHub: https://github.com/swastik-coder-1

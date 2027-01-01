@@ -1,15 +1,24 @@
-
 import "../styles/sidebar.css";
 import { NavLink } from "react-router-dom";
+
 import {
     LayoutDashboard,
     MessageSquare,
     FileText,
     Settings,
     BrainCircuit,
-    History
+    History,
+    Users
 } from "lucide-react";
-function Sidebar() {
+
+function Sidebar({ user }) {
+
+    const isAdmin = user?.role === "admin";
+
+    const initials = user?.email
+        ? user.email.substring(0, 2).toUpperCase()
+        : "U";
+
     return (
         <aside className="sidebar">
 
@@ -41,22 +50,42 @@ function Sidebar() {
                     Question History
                 </NavLink>
 
+                {isAdmin && (
+                    <NavLink
+                        to="/admin/users"
+                        className="nav-item"
+                    >
+                        <Users size={19} />
+                        User Management
+                    </NavLink>
+                )}
+
                 <NavLink to="/settings" className="nav-item">
-                    <Settings size={19}/>
+                    <Settings size={19} />
                     Settings
                 </NavLink>
             </nav>
 
             <div className="sidebar-bottom">
-                
 
                 <div className="user-profile">
-                    <div className="avatar">SD</div>
+                    <div className="avatar">
+                        {initials}
+                    </div>
+
                     <div>
-                        <h4>Admin User</h4>
-                        <p>Workspace Admin</p>
+                        <h4 title={user?.email}>
+                            {user?.email || "User"}
+                        </h4>
+
+                        <p>
+                            {isAdmin
+                                ? "Workspace Admin"
+                                : "Workspace Member"}
+                        </p>
                     </div>
                 </div>
+
             </div>
 
         </aside>
