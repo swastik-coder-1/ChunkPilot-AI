@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: enterprise_knowledge_db
+      POSTGRES_USER: chunkpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U chunkpilot -d enterprise_knowledge_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+
+    ports:
+      - "127.0.0.1:8001:8000"
+
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: enterprise_knowledge_db
+      DB_USER: chunkpilot
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    volumes:
+      - chroma_data:/app/chroma_db
+      - uploaded_files:/app/uploads
+      - extracted_text:/app/extracted_text
+      - chunk_data:/app/chunks
+      - huggingface_cache:/root/.cache/huggingface
+
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+
+    ports:
+      - "127.0.0.1:5174:80"
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  chroma_data:
+  uploaded_files:
+  extracted_text:
+  chunk_data:
+  huggingface_cache:

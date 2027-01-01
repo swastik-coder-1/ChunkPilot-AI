@@ -40,3 +40,5 @@ backend/ocr_test_page25.png
 .pytest_cache/
 backend/page_test.pdf
 backend/.env.local
+
+!.env.docker.example

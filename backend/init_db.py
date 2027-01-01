@@ -1,5 +1,5 @@
 from database import engine, Base
-from models import Document, QuestionHistory
+from models import Document, QuestionHistory, User
 
 Base.metadata.create_all(bind=engine)
 

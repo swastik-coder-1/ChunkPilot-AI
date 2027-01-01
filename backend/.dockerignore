@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+chroma_db/
+uploads/
+extracted_text/
+chunks/
+evaluation/
+Evaluation/
+*.pdf
+*.log
+.git/
